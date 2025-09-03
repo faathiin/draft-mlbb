@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <title>Template Draft MLBB</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --fg: #111111;
+      --card: #f5f5f5;
+      --accent: #2563eb;
+    }
+    [data-theme="dark"] {
+      --bg: #111111;
+      --fg: #eeeeee;
+      --card: #1f1f1f;
+      --accent: #60a5fa;
+    }
+    body {
+      font-family: system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      margin: 0;
+      padding: 1rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    header {
+      max-width: 980px;
+      width: 100%;
+      margin-bottom: 1rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    h1 {
+      font-size: 1.5rem;
+      margin: 0;
+    }
+    button {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      padding: 0.4rem 0.8rem;
+      border-radius: 6px;
+      margin-left: 0.4rem;
+      cursor: pointer;
+    }
+    button:hover {
+      opacity: 0.9;
+    }
+    .card {
+      background: var(--card);
+      padding: 1rem;
+      border-radius: 10px;
+      margin-bottom: 1rem;
+      max-width: 980px;
+      width: 100%;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 0.5rem;
+    }
+    th, td {
+      border: 1px solid #aaa;
+      padding: 0.4rem;
+      text-align: center;
+      min-width: 90px;
+    }
+    th {
+      background: var(--accent);
+      color: white;
+      position: sticky;
+      top: 0;
+    }
+    td[contenteditable="true"] {
+      background: #0000;
+      cursor: text;
+    }
+    td:empty::before {
+      content: "—";
+      color: #888;
+    }
+    .note-row td {
+      text-align: left;
+    }
+    .labels {
+      font-size: 0.85rem;
+      color: #666;
+      margin-top: 0.4rem;
+    }
+    @media print {
+      header, button { display: none; }
+      body { background: #fff; color: #000; }
+      .card { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Template Draft MLBB</h1>
+    <div>
+      <button onclick="toggleTheme()">🌙/☀️</button>
+      <button onclick="saveData()">Simpan</button>
+      <button onclick="loadData()">Muat</button>
+      <button onclick="exportCSV()">Ekspor CSV</button>
+      <button onclick="window.print()">Cetak</button>
+      <button onclick="resetData()">Reset</button>
+    </div>
+  </header>
+
+  <div class="card">
+    <h2>Skenario: Kamu 1st Pick</h2>
+    <div class="labels">Tim Kamu = <b>Kiri</b> (1st Pick) • Tim Lawan = <b>Kanan</b> (2nd Pick)</div>
+    <table id="table1">
+      <thead>
+        <tr><th>Phase</th><th>Tim Kiri</th><th>Tim Kanan</th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>Skenario: Kamu 2nd Pick</h2>
+    <div class="labels">Tim Lawan = <b>Kiri</b> (1st Pick) • Tim Kamu = <b>Kanan</b> (2nd Pick)</div>
+    <table id="table2">
+      <thead>
+        <tr><th>Phase</th><th>Tim Kiri</th><th>Tim Kanan</th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+<script>
+const phases = [
+  "Ban 1","Ban 2","Ban 3",
+  "Pick 1","Pick 2","Pick 3","Pick 4","Pick 5",
+  "Pick 6","Pick 7","Pick 8","Pick 9","Pick 10","Catatan"
+];
+
+function buildTable(tid) {
+  const tbody = document.querySelector(`#${tid} tbody`);
+  phases.forEach(ph => {
+    const tr = document.createElement("tr");
+    const tdPhase = document.createElement("td");
+    tdPhase.textContent = ph;
+    tr.appendChild(tdPhase);
+
+    if (ph === "Catatan") {
+      const tdNote = document.createElement("td");
+      tdNote.colSpan = 2;
+      tdNote.contentEditable = "true";
+      tr.appendChild(tdNote);
+      tr.classList.add("note-row");
+    } else {
+      ["left","right"].forEach(() => {
+        const td = document.createElement("td");
+        td.contentEditable = "true";
+        tr.appendChild(td);
+      });
+    }
+    tbody.appendChild(tr);
+  });
+}
+buildTable("table1");
+buildTable("table2");
+
+function saveData() {
+  const data = {
+    theme: document.body.getAttribute("data-theme") || "light",
+    tables: [getTableData("table1"), getTableData("table2")]
+  };
+  localStorage.setItem("mlbb_draft_v1", JSON.stringify(data));
+  alert("Draft tersimpan!");
+}
+function loadData() {
+  const data = JSON.parse(localStorage.getItem("mlbb_draft_v1") || "{}");
+  if (data.tables) {
+    fillTable("table1", data.tables[0]);
+    fillTable("table2", data.tables[1]);
+    document.body.setAttribute("data-theme", data.theme);
+  }
+}
+function resetData() {
+  if (confirm("Hapus semua isi draft?")) {
+    localStorage.removeItem("mlbb_draft_v1");
+    document.querySelectorAll("td[contenteditable]").forEach(td => td.textContent = "");
+  }
+}
+function getTableData(tid) {
+  const rows = [];
+  document.querySelectorAll(`#${tid} tbody tr`).forEach(tr=>{
+    const cells = Array.from(tr.children).map(td => td.textContent.trim() || "-");
+    rows.push(cells);
+  });
+  return rows;
+}
+function fillTable(tid, rows) {
+  const trs = document.querySelectorAll(`#${tid} tbody tr`);
+  rows.forEach((row,i)=>{
+    trs[i].querySelectorAll("td").forEach((td,j)=>{
+      if(j>0) td.textContent = row[j];
+    });
+  });
+}
+function exportCSV() {
+  let csv = "Skenario,Phase,Tim Kiri,Tim Kanan\n";
+  [["table1","1st Pick"],["table2","2nd Pick"]].forEach(([tid,sc])=>{
+    document.querySelectorAll(`#${tid} tbody tr`).forEach(tr=>{
+      const cells = Array.from(tr.children).map(td=> td.textContent.trim() || "-");
+      if (cells.length===3) csv += `${sc},${cells[0]},${cells[1]},${cells[2]}\n`;
+      else csv += `${sc},${cells[0]},${cells[1]}\n`;
+    });
+  });
+  const blob = new Blob([csv],{type:"text/csv"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href=url; a.download="draft-mlbb.csv"; a.click();
+  URL.revokeObjectURL(url);
+}
+function toggleTheme() {
+  const current = document.body.getAttribute("data-theme");
+  const next = current==="dark" ? "light" : "dark";
+  document.body.setAttribute("data-theme", next);
+}
+loadData();
+</script>
+</body>
+</html>
